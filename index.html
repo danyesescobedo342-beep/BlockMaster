@@ -1,0 +1,553 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d19">
+<title>BLOCK MASTER 3.0</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;padding:15px;
+ background:radial-gradient(ellipse at top,#202d50,#090d19 65%);
+ color:#f5f7ff;font-family:Arial,sans-serif;
+ display:flex;justify-content:center;align-items:center;
+}
+.app{width:100%;max-width:430px;text-align:center}
+header{margin-bottom:15px}
+.logo{font-size:29px;font-weight:900;letter-spacing:4px}
+.logo span{color:#55e6ff}
+.sub{font-size:10px;letter-spacing:3px;color:#8290ad;margin-top:5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+.panel,.sidebox{
+ background:#151e33;border:1px solid #2a3857;border-radius:11px;padding:10px 3px
+}
+.panel small,.sidebox small{font-size:9px;color:#8290ad;letter-spacing:1px}
+.panel strong{display:block;font-size:20px;margin-top:5px;color:#61eaff}
+.game-layout{display:grid;grid-template-columns:1fr 80px;gap:9px;align-items:start}
+.board-wrap{position:relative;border:2px solid #334768;border-radius:9px;overflow:hidden;box-shadow:0 0 28px #38dfff18}
+canvas{display:block;width:100%;height:auto;background:#080d19}
+.side{display:flex;flex-direction:column;gap:9px}
+.sidebox{padding:8px 3px}
+.sidebox strong{font-size:16px;color:#65eaff}
+#next,#hold{width:70px;height:70px;display:block;margin:4px auto}
+.actions{display:flex;gap:7px;margin-top:12px}
+button{
+ border:1px solid #354766;background:#1a2741;color:white;
+ border-radius:10px;padding:12px 7px;font-weight:bold;
+ font-size:12px;cursor:pointer;touch-action:manipulation
+}
+button:active{transform:scale(.96);background:#31496e}
+.actions button{flex:1}
+.primary{background:linear-gradient(135deg,#0cabc7,#635bdb);border:0}
+.controls{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:12px}
+.controls button{font-size:21px;padding:13px 2px;touch-action:none}
+.controls .drop{background:#17485a;border-color:#267a94}
+.hint{font-size:10px;color:#8290ad;margin-top:12px;line-height:1.6}
+.footer{font-size:9px;color:#52617d;margin-top:14px;letter-spacing:2px}
+.overlay{
+ position:absolute;inset:0;background:#080d19ed;
+ display:flex;align-items:center;justify-content:center;padding:13px;z-index:2
+}
+.overlay.hidden{display:none}
+.modal{
+ width:100%;background:#151f35;border:1px solid #3c5279;
+ border-radius:15px;padding:18px 12px;box-shadow:0 0 35px #39dfff20
+}
+.modal h2{font-size:23px;letter-spacing:2px;color:#60e9ff;margin:0 0 9px}
+.modal p{color:#aab7ce;font-size:12px;line-height:1.5}
+.mode-list{display:grid;gap:8px;margin-top:13px}
+.mode-btn{text-align:left;padding:12px;font-size:12px}
+.mode-btn span{display:block;color:#9aacc9;font-size:10px;font-weight:normal;margin-top:4px}
+.mode-btn.selected{border-color:#57e4ff;background:#16374a}
+.modal .primary{width:100%;margin-top:12px}
+.secondary{width:100%;margin-top:8px}
+.records{font-size:11px;color:#9eacc5;line-height:1.9;margin:8px 0}
+#timer{color:#ffd45d}
+@media(max-width:360px){
+ .game-layout{grid-template-columns:1fr 69px}
+ .logo{font-size:25px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+ <div class="logo">BLOCK <span>MASTER</span></div>
+ <div class="sub">THE ULTIMATE BLOCK CHALLENGE · 3.0</div>
+</header>
+
+<section class="stats">
+ <div class="panel"><small>PUNTOS</small><strong id="score">0</strong></div>
+ <div class="panel"><small>RÉCORD</small><strong id="best">0</strong></div>
+ <div class="panel"><small>NIVEL</small><strong id="level">1</strong></div>
+</section>
+
+<div class="game-layout">
+ <div class="board-wrap">
+  <canvas id="board" width="300" height="600"></canvas>
+  <div class="overlay" id="overlay">
+   <div class="modal">
+    <h2 id="modalTitle">BLOCK MASTER</h2>
+    <p id="modalText">Selecciona tu modalidad y demuestra tu habilidad.</p>
+    <div class="mode-list" id="modeList">
+     <button class="mode-btn selected" data-mode="relaxed">
+      ◈ MODO RELAJADO
+      <span>Velocidad constante. Sin presión.</span>
+     </button>
+     <button class="mode-btn" data-mode="classic">
+      ◆ MODO CLÁSICO
+      <span>La dificultad aumenta con cada nivel.</span>
+     </button>
+     <button class="mode-btn" data-mode="competitive">
+      ★ MODO COMPETITIVO
+      <span>Consigue tantos puntos como puedas en 3 minutos.</span>
+     </button>
+    </div>
+    <button class="primary" id="startBtn">▶ COMENZAR</button>
+    <button class="secondary" id="recordsBtn">♛ VER RÉCORDS</button>
+   </div>
+  </div>
+ </div>
+ <aside class="side">
+  <div class="sidebox">
+   <small>SIGUIENTE</small>
+   <canvas id="next" width="70" height="70"></canvas>
+  </div>
+  <div class="sidebox">
+   <small>RESERVA</small>
+   <canvas id="hold" width="70" height="70"></canvas>
+  </div>
+  <div class="sidebox">
+   <small>LÍNEAS</small>
+   <strong id="lines">0</strong>
+  </div>
+  <div class="sidebox">
+   <small>COMBO</small>
+   <strong id="combo">0</strong>
+  </div>
+  <div class="sidebox">
+   <small>TIEMPO</small>
+   <strong id="timer">03:00</strong>
+  </div>
+ </aside>
+</div>
+
+<div class="actions">
+ <button class="primary" id="pauseBtn">Ⅱ PAUSA</button>
+ <button id="soundBtn">♫ SONIDO ON</button>
+ <button id="menuBtn">⌂ MENÚ</button>
+</div>
+
+<div class="controls">
+ <button data-action="left">←</button>
+ <button data-action="rotate">↻</button>
+ <button data-action="right">→</button>
+ <button data-action="down">↓</button>
+ <button class="drop" data-action="hard">⇊</button>
+</div>
+<div class="hint">← → MOVER · ↑ GIRAR · ↓ BAJAR · ⇊ CAÍDA RÁPIDA<br>C = GUARDAR PIEZA · P = PAUSA</div>
+<div class="footer">BLOCK MASTER 3.0 · MADE TO PLAY</div>
+</main>
+
+<script>
+const canvas=document.getElementById('board');
+const ctx=canvas.getContext('2d');
+const nc=document.getElementById('next');
+const nx=nc.getContext('2d');
+const hc=document.getElementById('hold');
+const hx=hc.getContext('2d');
+const $=id=>document.getElementById(id);
+
+const COLS=10,ROWS=20,S=30;
+const colors=['','#39d9f5','#5277ff','#ff9c45',
+ '#ffe15b','#49e39a','#b86cff','#ff5e8a'];
+
+const shapes=[
+ null,
+ [[1,1,1,1]],
+ [[2,0,0],[2,2,2]],
+ [[0,0,3],[3,3,3]],
+ [[4,4],[4,4]],
+ [[0,5,5],[5,5,0]],
+ [[0,6,0],[6,6,6]],
+ [[7,7,0],[0,7,7]]
+];
+
+let board,player,nextPiece,held=null,canHold=true;
+let score=0,level=1,lines=0,combo=0;
+let mode='relaxed';
+let active=false,paused=false,sound=true;
+let last=0,dropTimer=0,remaining=180;
+let raf=0,audio=null;
+let timerText='03:00';
+
+const defaultRecords={relaxed:0,classic:0,competitive:0};
+let records={...defaultRecords};
+
+try{
+ const saved=JSON.parse(localStorage.getItem('bm3records'));
+ if(saved)records={...defaultRecords,...saved};
+}catch(e){}
+
+function saveRecords(){
+ try{localStorage.setItem('bm3records',JSON.stringify(records))}catch(e){}
+}
+function matrix(id){return shapes[id].map(r=>r.slice())}
+function randomPiece(){
+ const id=1+Math.floor(Math.random()*7);
+ return {id,matrix:matrix(id)};
+}
+function newBoard(){
+ return Array.from({length:ROWS},()=>Array(COLS).fill(0));
+}
+function beep(freq=440,duration=.07){
+ if(!sound)return;
+ try{
+  audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==='suspended')audio.resume();
+  const o=audio.createOscillator(),g=audio.createGain();
+  o.frequency.value=freq;
+  g.gain.setValueAtTime(.06,audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
+  o.connect(g);g.connect(audio.destination);
+  o.start();o.stop(audio.currentTime+duration);
+ }catch(e){}
+}
+function speed(){
+ if(mode==='relaxed')return 650;
+ if(mode==='competitive')return Math.max(110,700-(level-1)*45);
+ return Math.max(85,800-(level-1)*65);
+}
+function collide(m=player.matrix,px=player.x,py=player.y){
+ for(let y=0;y<m.length;y++){
+  for(let x=0;x<m[y].length;x++){
+   if(!m[y][x])continue;
+   let bx=x+px,by=y+py;
+   if(bx<0||bx>=COLS||by>=ROWS)return true;
+   if(by>=0&&board[by][bx])return true;
+  }
+ }
+ return false;
+}
+function drawBlock(c,x,y,size,color,ghost=false){
+ c.save();
+ c.globalAlpha=ghost?.27:1;
+ c.fillStyle=color;
+ c.fillRect(x*size+1,y*size+1,size-2,size-2);
+ if(!ghost){
+  c.fillStyle='#ffffff45';
+  c.fillRect(x*size+4,y*size+4,size-8,3);
+ }
+ c.strokeStyle=ghost?color:'#ffffff35';
+ c.strokeRect(x*size+1.5,y*size+1.5,size-3,size-3);
+ c.restore();
+}
+function preview(c,p){
+ c.clearRect(0,0,70,70);
+ if(!p)return;
+ let m=p.matrix,size=16;
+ let ox=(70-m[0].length*size)/2;
+ let oy=(70-m.length*size)/2;
+ m.forEach((r,y)=>r.forEach((v,x)=>{
+  if(v){
+   c.fillStyle=colors[v];
+   c.fillRect(ox+x*size+1,oy+y*size+1,size-2,size-2);
+   c.fillStyle='#ffffff50';
+   c.fillRect(ox+x*size+3,oy+y*size+3,size-6,2);
+  }
+ }));
+}
+function ghostY(){
+ let y=player.y;
+ while(!collide(player.matrix,player.x,y+1))y++;
+ return y;
+}
+function draw(){
+ ctx.clearRect(0,0,300,600);
+ ctx.fillStyle='#080d19';
+ ctx.fillRect(0,0,300,600);
+ ctx.strokeStyle='#18243a';
+ ctx.lineWidth=.6;
+ for(let x=0;x<=COLS;x++){
+  ctx.beginPath();ctx.moveTo(x*S,0);ctx.lineTo(x*S,600);ctx.stroke();
+ }
+ for(let y=0;y<=ROWS;y++){
+  ctx.beginPath();ctx.moveTo(0,y*S);ctx.lineTo(300,y*S);ctx.stroke();
+ }
+ board.forEach((r,y)=>r.forEach((v,x)=>{
+  if(v)drawBlock(ctx,x,y,S,colors[v]);
+ }));
+ if(player){
+  let gy=ghostY();
+  player.matrix.forEach((r,y)=>r.forEach((v,x)=>{
+   if(v)drawBlock(ctx,x+player.x,y+gy,S,colors[v],true);
+  }));
+  player.matrix.forEach((r,y)=>r.forEach((v,x)=>{
+   if(v)drawBlock(ctx,x+player.x,y+player.y,S,colors[v]);
+  }));
+ }
+ preview(nx,nextPiece);
+ preview(hx,held);
+}
+function formatTime(t){
+ t=Math.max(0,Math.ceil(t));
+ return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+}
+function updateStats(){
+ $('score').textContent=score.toLocaleString('es-MX');
+ $('best').textContent=(records[mode]||0).toLocaleString('es-MX');
+ $('level').textContent=level;
+ $('lines').textContent=lines;
+ $('combo').textContent=combo;
+ $('timer').textContent=mode==='competitive'?formatTime(remaining):'∞';
+}
+function updateRecord(){
+ if(score>(records[mode]||0)){
+  records[mode]=score;
+  saveRecords();
+ }
+ updateStats();
+}
+function spawn(){
+ player={matrix:nextPiece.matrix.map(r=>r.slice()),id:nextPiece.id,x:3,y:0};
+ nextPiece=randomPiece();
+ canHold=true;
+ if(collide())endGame('¡GAME OVER!');
+ draw();
+}
+function clearLines(){
+ let cleared=0;
+ for(let y=ROWS-1;y>=0;y--){
+  if(board[y].every(Boolean)){
+   board.splice(y,1);
+   board.unshift(Array(COLS).fill(0));
+   cleared++;y++;
+  }
+ }
+ if(cleared){
+  combo++;
+  lines+=cleared;
+  score+=([0,100,300,500,800][cleared]||800)*level;
+  if(combo>1)score+=(combo-1)*50*level;
+  level=Math.floor(lines/10)+1;
+  beep(650,.13);
+ }else combo=0;
+ updateRecord();
+}
+function lock(){
+ player.matrix.forEach((r,y)=>r.forEach((v,x)=>{
+  if(v&&y+player.y>=0)board[y+player.y][x+player.x]=v;
+ }));
+ clearLines();
+ spawn();
+}
+function move(dx){
+ if(!active||paused)return;
+ player.x+=dx;
+ if(collide())player.x-=dx;
+ else beep(180,.025);
+ draw();
+}
+function rotate(){
+ if(!active||paused)return;
+ const old=player.matrix;
+ player.matrix=old[0].map((_,i)=>old.map(r=>r[i]).reverse());
+ let success=false;
+ for(let dx of [0,-1,1,-2,2]){
+  player.x+=dx;
+  if(!collide()){success=true;break}
+  player.x-=dx;
+ }
+ if(!success)player.matrix=old;
+ else beep(350,.04);
+ draw();
+}
+function softDrop(){
+ if(!active||paused)return;
+ player.y++;
+ if(collide()){player.y--;lock()}
+ else{score++;updateRecord()}
+ dropTimer=0;
+ draw();
+}
+function hardDrop(){
+ if(!active||paused)return;
+ let distance=0;
+ while(!collide(player.matrix,player.x,player.y+1)){
+  player.y++;distance++;
+ }
+ score+=distance*2;
+ updateRecord();
+ beep(120,.09);
+ lock();
+}
+function holdPiece(){
+ if(!active||paused||!canHold)return;
+ if(!held){
+  held={id:player.id,matrix:matrix(player.id)};
+  spawn();
+ }else{
+  let old=held;
+  held={id:player.id,matrix:matrix(player.id)};
+  player={id:old.id,matrix:matrix(old.id),x:3,y:0};
+  if(collide()){endGame('¡GAME OVER!');return}
+ }
+ canHold=false;
+ draw();
+}
+function startGame(selectedMode){
+ cancelAnimationFrame(raf);
+ if(selectedMode)mode=selectedMode;
+ board=newBoard();
+ player=null;held=null;canHold=true;
+ score=0;level=1;lines=0;combo=0;
+ remaining=180;dropTimer=0;last=0;
+ nextPiece=randomPiece();
+ active=true;paused=false;
+ $('overlay').classList.add('hidden');
+ $('pauseBtn').textContent='Ⅱ PAUSA';
+ updateStats();
+ spawn();
+ loop();
+}
+function endGame(title){
+ active=false;paused=false;
+ cancelAnimationFrame(raf);
+ updateRecord();
+ $('modalTitle').textContent=title;
+ $('modalText').textContent=
+  'Puntuación: '+score.toLocaleString('es-MX')+
+  ' puntos. Récord: '+(records[mode]||0).toLocaleString('es-MX')+'.';
+ $('modeList').style.display='none';
+ $('recordsBtn').style.display='block';
+ $('startBtn').textContent='↻ VOLVER A JUGAR';
+ $('overlay').classList.remove('hidden');
+ $('pauseBtn').textContent='Ⅱ PAUSA';
+ beep(100,.3);
+}
+function pause(){
+ if(!active)return;
+ paused=!paused;
+ $('pauseBtn').textContent=paused?'▶ SEGUIR':'Ⅱ PAUSA';
+ if(paused){
+  $('modalTitle').textContent='PAUSA';
+  $('modalText').textContent='Tu partida está detenida. ¡Cuando quieras puedes continuar!';
+  $('modeList').style.display='none';
+  $('recordsBtn').style.display='none';
+  $('startBtn').textContent='▶ CONTINUAR';
+  $('overlay').classList.remove('hidden');
+ }else{
+  $('overlay').classList.add('hidden');
+  last=0;
+ }
+}
+function showMenu(){
+ cancelAnimationFrame(raf);
+ active=false;paused=false;
+ $('modalTitle').textContent='BLOCK MASTER';
+ $('modalText').textContent='Selecciona tu modalidad y demuestra tu habilidad.';
+ $('modeList').style.display='grid';
+ $('recordsBtn').style.display='block';
+ $('startBtn').textContent='▶ COMENZAR';
+ $('overlay').classList.remove('hidden');
+ $('pauseBtn').textContent='Ⅱ PAUSA';
+ updateStats();
+}
+function showRecords(){
+ $('modalTitle').textContent='TUS RÉCORDS';
+ $('modalText').innerHTML=
+  '<div class="records">◈ Relajado: '+records.relaxed+' puntos<br>'+
+  '◆ Clásico: '+records.classic+' puntos<br>'+
+  '★ Competitivo: '+records.competitive+' puntos</div>';
+ $('modeList').style.display='none';
+ $('recordsBtn').style.display='none';
+ $('startBtn').textContent='VOLVER';
+}
+function loop(time=0){
+ if(!active)return;
+ if(!paused){
+  let delta=last?Math.min(time-last,100):0;
+  last=time;
+  if(mode==='competitive'){
+   remaining-=delta/1000;
+   if(remaining<=0){
+    remaining=0;updateStats();endGame('¡TIEMPO TERMINADO!');return;
+   }
+  }
+  dropTimer+=delta;
+  if(dropTimer>=speed()){
+   player.y++;
+   if(collide()){player.y--;lock()}
+   dropTimer=0;
+  }
+  updateStats();
+  draw();
+ }
+ raf=requestAnimationFrame(loop);
+}
+function action(a){
+ if(a==='left')move(-1);
+ if(a==='right')move(1);
+ if(a==='rotate')rotate();
+ if(a==='down')softDrop();
+ if(a==='hard')hardDrop();
+}
+document.querySelectorAll('[data-action]').forEach(b=>{
+ const a=b.dataset.action;
+ let timer=null;
+ b.addEventListener('click',()=>action(a));
+ b.addEventListener('pointerdown',e=>{
+  if(a==='left'||a==='right'||a==='down'){
+   timer=setInterval(()=>action(a),120);
+  }
+ });
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>
+  b.addEventListener(ev,()=>clearInterval(timer)));
+});
+document.addEventListener('keydown',e=>{
+ if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key))e.preventDefault();
+ if(e.key==='ArrowLeft')move(-1);
+ if(e.key==='ArrowRight')move(1);
+ if(e.key==='ArrowDown')softDrop();
+ if(e.key==='ArrowUp')rotate();
+ if(e.key===' ')hardDrop();
+ if(e.key.toLowerCase()==='c')holdPiece();
+ if(e.key.toLowerCase()==='p')pause();
+});
+document.querySelectorAll('[data-mode]').forEach(b=>{
+ b.onclick=()=>{
+  mode=b.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('selected'));
+  b.classList.add('selected');
+  updateStats();
+ };
+});
+$('startBtn').onclick=()=>{
+ if(active&&paused){
+  paused=false;
+  $('overlay').classList.add('hidden');
+  $('pauseBtn').textContent='Ⅱ PAUSA';
+  last=0;
+ }else if(active){
+  startGame(mode);
+ }else startGame(mode);
+};
+$('recordsBtn').onclick=showRecords;
+$('pauseBtn').onclick=pause;
+$('menuBtn').onclick=showMenu;
+$('soundBtn').onclick=()=>{
+ sound=!sound;
+ $('soundBtn').textContent=sound?'♫ SONIDO ON':'♫ SONIDO OFF';
+ if(sound)beep(500,.08);
+};
+
+board=newBoard();
+player={matrix:matrix(4),id:4,x:4,y:18};
+nextPiece=randomPiece();
+draw();
+updateStats();
+</script>
+</body>
+</html>
